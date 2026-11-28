@@ -69,7 +69,7 @@ export default function ActivityLog() {
                   ))}
                 </ul>
               ) : (
-                <span className="text-xs text-slate-400">No field details</span>
+                <span className="text-xs text-slate-400">-</span>
               )}
             </td>
           </tr>

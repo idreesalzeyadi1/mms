@@ -129,18 +129,11 @@ export default function Attendance() {
         records,
         updatedAt: serverTimestamp(),
       });
-      const changes = list
-        .filter((student) => (existing?.records?.[student.id] || "(empty)") !== records[student.id])
-        .map((student) => ({
-          field: `${student.rollNo} - ${student.name}`,
-          from: existing?.records?.[student.id] || "(empty)",
-          to: records[student.id],
-        }));
       addActivityToBatch(batch, {
         action: "update",
         entity: "attendance",
-        description: `Saved attendance for ${cls} on ${date}`,
-        changes,
+        description: `Updated attendance for ${cls} on ${date}`,
+        changes: [],
       });
       await batch.commit();
       alert("Attendance saved.");
