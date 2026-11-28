@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { doc, serverTimestamp, writeBatch } from "firebase/firestore";
+import { doc, serverTimestamp, setDoc, writeBatch } from "firebase/firestore";
 import { db } from "../firebase";
 import useCollection from "../hooks/useCollection";
+import useClasses from "../hooks/useClasses";
 import { addActivityToBatch } from "../utils/db";
-import { byRoll, CLASSES, MADRASA_NAME, today } from "../utils/helpers";
+import { byRoll, MADRASA_NAME, today } from "../utils/helpers";
+import Modal from "../components/Modal";
+import { FaPlus, FaTrash } from "react-icons/fa6";
 import {
   btnGreen,
   btnGhost,
@@ -26,12 +29,21 @@ const STATUSES = [
 export default function Attendance() {
   const students = useCollection("students");
   const attendance = useCollection("attendance");
+  const classSettings = useClasses();
+  const CLASSES = classSettings.classes;
 
   const [cls, setCls] = useState(CLASSES[0]);
   const [reportScope, setReportScope] = useState("current");
   const [date, setDate] = useState(today());
   const [marks, setMarks] = useState({});
   const [saving, setSaving] = useState(false);
+  const [classModalOpen, setClassModalOpen] = useState(false);
+  const [newClassName, setNewClassName] = useState("");
+  const [savingClass, setSavingClass] = useState(false);
+
+  useEffect(() => {
+    if (CLASSES.length > 0 && !CLASSES.includes(cls)) setCls(CLASSES[0]);
+  }, [CLASSES, cls]);
 
   const list = useMemo(
     () => students.data.filter((s) => s.class === cls).sort(byRoll),
@@ -56,6 +68,54 @@ export default function Attendance() {
   };
 
   const count = (status) => list.filter((s) => statusOf(s.id) === status).length;
+
+  const classId = (name) =>
+    name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+  const addClass = async (event) => {
+    event.preventDefault();
+    const name = newClassName.trim();
+    if (!name) return;
+    if (CLASSES.some((item) => item.toLowerCase() === name.toLowerCase())) {
+      alert("This class already exists.");
+      return;
+    }
+
+    setSavingClass(true);
+    try {
+      await setDoc(doc(db, "classes", classId(name)), {
+        name,
+        active: true,
+        updatedAt: serverTimestamp(),
+      });
+      setNewClassName("");
+      setCls(name);
+    } catch (err) {
+      alert("Could not add class: " + err.message);
+    } finally {
+      setSavingClass(false);
+    }
+  };
+
+  const deleteClass = async (name) => {
+    const usedByStudent = students.data.some((student) => student.class === name);
+    if (usedByStudent) {
+      alert(`Cannot delete "${name}" because students are assigned to this class.`);
+      return;
+    }
+    if (!window.confirm(`Delete "${name}" class?`)) return;
+
+    try {
+      await setDoc(doc(db, "classes", classId(name)), {
+        name,
+        active: false,
+        updatedAt: serverTimestamp(),
+      });
+      if (cls === name) setCls(CLASSES.find((item) => item !== name) || "");
+    } catch (err) {
+      alert("Could not delete class: " + err.message);
+    }
+  };
 
   const save = async () => {
     setSaving(true);
@@ -353,6 +413,13 @@ export default function Attendance() {
               ))}
             </select>
           </Field>
+          <button
+            type="button"
+            onClick={() => setClassModalOpen(true)}
+            className={`${btnGhost} !py-2.5`}
+          >
+            <FaPlus /> Manage Classes
+          </button>
           <Field label="Date" className="w-48">
             <input type="date" className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} />
           </Field>
@@ -400,6 +467,50 @@ export default function Attendance() {
           </button>
         </div>
       </div>
+
+      <Modal
+        open={classModalOpen}
+        title="Manage Classes"
+        onClose={() => setClassModalOpen(false)}
+      >
+        <form onSubmit={addClass} className="mb-5 flex gap-2">
+          <Field label="New Class Name" className="flex-1">
+            <input
+              required
+              className={inputCls}
+              value={newClassName}
+              onChange={(event) => setNewClassName(event.target.value)}
+              placeholder="For example: Tahfeez"
+            />
+          </Field>
+          <button
+            type="submit"
+            disabled={savingClass}
+            className={`${btnGreen} mt-[21px] shrink-0`}
+          >
+            <FaPlus /> {savingClass ? "Adding..." : "Add"}
+          </button>
+        </form>
+
+        <div className="space-y-2">
+          {CLASSES.map((name) => (
+            <div
+              key={name}
+              className="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2"
+            >
+              <span className="text-sm font-semibold text-slate-800">{name}</span>
+              <button
+                type="button"
+                onClick={() => deleteClass(name)}
+                className="rounded-lg p-2 text-red-500 transition hover:bg-red-50 hover:text-red-700"
+                aria-label={`Delete ${name}`}
+              >
+                <FaTrash />
+              </button>
+            </div>
+          ))}
+        </div>
+      </Modal>
 
       <DataTable
         headers={["Roll No", "Student Name", "Status"]}

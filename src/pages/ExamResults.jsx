@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { FaMagnifyingGlass, FaPrint } from "react-icons/fa6";
 import useCollection from "../hooks/useCollection";
-import { CLASSES, gradeOf, MADRASA_NAME, ordinal } from "../utils/helpers";
+import useClasses from "../hooks/useClasses";
+import { gradeOf, MADRASA_NAME, ordinal } from "../utils/helpers";
 import Modal from "../components/Modal";
 import ReportCard from "../components/ReportCard";
 import {
@@ -29,11 +30,17 @@ export default function ExamResults() {
   const students = useCollection("students");
   const exams = useCollection("exams");
   const marks = useCollection("marks");
+  const classSettings = useClasses();
+  const CLASSES = classSettings.classes;
 
   const [cls, setCls] = useState(CLASSES[0]);
   const [examId, setExamId] = useState("");
   const [q, setQ] = useState("");
   const [reportRow, setReportRow] = useState(null);
+
+  useEffect(() => {
+    if (CLASSES.length > 0 && !CLASSES.includes(cls)) setCls(CLASSES[0]);
+  }, [CLASSES, cls]);
 
   const sortedExams = useMemo(
     () =>

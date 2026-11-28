@@ -3,8 +3,9 @@ import { doc, serverTimestamp, writeBatch } from "firebase/firestore";
 import { FaMagnifyingGlass, FaPlus } from "react-icons/fa6";
 import { db } from "../firebase";
 import useCollection from "../hooks/useCollection";
+import useClasses from "../hooks/useClasses";
 import { addActivityToBatch, addRecord } from "../utils/db";
-import { byRoll, CLASSES } from "../utils/helpers";
+import { byRoll } from "../utils/helpers";
 import Modal from "../components/Modal";
 import {
   btnGhost,
@@ -21,6 +22,8 @@ export default function ExamMarksEntry() {
   const students = useCollection("students");
   const exams = useCollection("exams");
   const marks = useCollection("marks");
+  const classSettings = useClasses();
+  const CLASSES = classSettings.classes;
 
   const [cls, setCls] = useState(CLASSES[0]);
   const [examId, setExamId] = useState("");
@@ -30,6 +33,10 @@ export default function ExamMarksEntry() {
 
   const [open, setOpen] = useState(false);
   const [examForm, setExamForm] = useState({ name: "", totalMarks: 100 });
+
+  useEffect(() => {
+    if (CLASSES.length > 0 && !CLASSES.includes(cls)) setCls(CLASSES[0]);
+  }, [CLASSES, cls]);
 
   const sortedExams = useMemo(
     () =>

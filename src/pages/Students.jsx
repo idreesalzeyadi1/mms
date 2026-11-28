@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FaMagnifyingGlass, FaPen, FaPlus, FaTrash } from "react-icons/fa6";
 import useCollection from "../hooks/useCollection";
 import { addRecord, removeRecord, updateRecord } from "../utils/db";
-import { byRoll, CLASSES, money } from "../utils/helpers";
+import useClasses from "../hooks/useClasses";
+import { byRoll, money } from "../utils/helpers";
 import Modal from "../components/Modal";
 import {
   btnGhost,
@@ -17,23 +18,32 @@ import {
   td,
 } from "../components/ui";
 
-const emptyForm = () => ({
+const emptyForm = (classes) => ({
   name: "",
   fatherName: "",
   rollNo: "",
-  class: CLASSES[0],
+  class: classes?.[0] || "",
   contact: "",
   monthlyFee: "",
 });
 
 export default function Students() {
   const { data, loading, error } = useCollection("students");
+  const classSettings = useClasses();
+  const CLASSES = classSettings.classes;
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
-  const [form, setForm] = useState(emptyForm());
+  const [form, setForm] = useState(() => emptyForm(classSettings.classes));
   const [saving, setSaving] = useState(false);
   const [q, setQ] = useState("");
   const [classFilter, setClassFilter] = useState("All");
+
+  useEffect(() => {
+    if (
+      classFilter !== "All" &&
+      !CLASSES.includes(classFilter)
+    ) setClassFilter("All");
+  }, [CLASSES, classFilter]);
 
   const rows = useMemo(
     () =>
@@ -48,7 +58,7 @@ export default function Students() {
 
   const openAdd = () => {
     setEditingId(null);
-    setForm(emptyForm());
+    setForm(emptyForm(CLASSES));
     setOpen(true);
   };
 

@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import { FaMagnifyingGlass, FaPlus, FaTrash } from "react-icons/fa6";
 import useCollection from "../hooks/useCollection";
+import useClasses from "../hooks/useClasses";
 import { addRecord, removeRecord } from "../utils/db";
-import { byRoll, CLASSES, money, monthLabel, sum, today } from "../utils/helpers";
+import { byRoll, money, monthLabel, sum, today } from "../utils/helpers";
 import Modal from "../components/Modal";
 import {
   btnGhost,
@@ -17,8 +18,8 @@ import {
   td,
 } from "../components/ui";
 
-const emptyForm = () => ({
-  class: CLASSES[0],
+const emptyForm = (classes) => ({
+  class: classes?.[0] || "",
   studentId: "",
   month: today().slice(0, 7),
   amount: "",
@@ -29,9 +30,11 @@ const emptyForm = () => ({
 export default function FeeCollection() {
   const students = useCollection("students");
   const fees = useCollection("fees");
+  const classSettings = useClasses();
+  const CLASSES = classSettings.classes;
 
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState(emptyForm());
+  const [form, setForm] = useState(() => emptyForm(CLASSES));
   const [saving, setSaving] = useState(false);
   const [q, setQ] = useState("");
   const [monthFilter, setMonthFilter] = useState("");
@@ -61,7 +64,7 @@ export default function FeeCollection() {
   };
 
   const openForm = () => {
-    setForm(emptyForm());
+    setForm(emptyForm(CLASSES));
     setOpen(true);
   };
 
