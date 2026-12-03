@@ -49,6 +49,12 @@ export default function Dashboard() {
       bg: "from-blue-500 to-indigo-600",
     },
     {
+      label: "Fees Collected This Month",
+      value: money(feesCollectedThisMonth),
+      icon: FaReceipt,
+      bg: "from-fuchsia-500 to-rose-600",
+    },
+    {
       label: "Total Students",
       value: students.data.length,
       icon: FaUserGraduate,
@@ -63,7 +69,7 @@ export default function Dashboard() {
     <>
       <ErrorNote message={error} />
 
-      <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-5">
         {stats.map(({ label, value, icon: Icon, bg }, i) => (
           <motion.div
             key={label}
@@ -89,7 +95,7 @@ export default function Dashboard() {
         <h3 className="mb-5 text-base font-bold text-slate-900 sm:text-lg">
           Quick Financial Summary
         </h3>
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-6 md:grid-cols-2">
           <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-4">
             <div>
               <p className="text-sm font-semibold text-emerald-700">
@@ -112,18 +118,6 @@ export default function Dashboard() {
               </p>
             </div>
             <FaReceipt className="text-3xl text-blue-500" />
-          </div>
-
-          <div className="flex items-center justify-between rounded-xl border border-violet-200 bg-violet-50 px-4 py-4">
-            <div>
-              <p className="text-sm font-semibold text-violet-700">
-                Fees Collected This Month
-              </p>
-              <p className="break-words text-xl font-bold text-violet-900 sm:text-2xl">
-                {money(feesCollectedThisMonth)}
-              </p>
-            </div>
-            <FaReceipt className="text-3xl text-violet-500" />
           </div>
         </div>
       </Card>
