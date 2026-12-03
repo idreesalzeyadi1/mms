@@ -8,7 +8,7 @@ import {
   FaReceipt,
 } from "react-icons/fa6";
 import useCollection from "../hooks/useCollection";
-import { money, sum } from "../utils/helpers";
+import { money, sum, today } from "../utils/helpers";
 import { Card, ErrorNote } from "../components/ui";
 
 export default function Dashboard() {
@@ -20,6 +20,10 @@ export default function Dashboard() {
   const totalCharity = sum(donations.data);
   const totalExpenses = sum(expenses.data);
   const totalFees = sum(fees.data);
+  const currentMonth = today().slice(0, 7);
+  const feesCollectedThisMonth = sum(
+    fees.data.filter((fee) => fee.date?.slice(0, 7) === currentMonth)
+  );
   const zakatPool = sum(
     donations.data.filter((d) => d.type === "Zakat" || d.type === "Sadaqa")
   );
@@ -85,7 +89,7 @@ export default function Dashboard() {
         <h3 className="mb-5 text-base font-bold text-slate-900 sm:text-lg">
           Quick Financial Summary
         </h3>
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-4">
             <div>
               <p className="text-sm font-semibold text-emerald-700">
@@ -108,6 +112,18 @@ export default function Dashboard() {
               </p>
             </div>
             <FaReceipt className="text-3xl text-blue-500" />
+          </div>
+
+          <div className="flex items-center justify-between rounded-xl border border-violet-200 bg-violet-50 px-4 py-4">
+            <div>
+              <p className="text-sm font-semibold text-violet-700">
+                Fees Collected This Month
+              </p>
+              <p className="break-words text-xl font-bold text-violet-900 sm:text-2xl">
+                {money(feesCollectedThisMonth)}
+              </p>
+            </div>
+            <FaReceipt className="text-3xl text-violet-500" />
           </div>
         </div>
       </Card>
