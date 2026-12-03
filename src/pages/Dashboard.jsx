@@ -43,7 +43,7 @@ export default function Dashboard() {
       bg: "from-amber-500 to-orange-600",
     },
     {
-      label: "Net Balance",
+      label: "Current Balance",
       value: money(netBalance),
       icon: FaWallet,
       bg: "from-blue-500 to-indigo-600",
