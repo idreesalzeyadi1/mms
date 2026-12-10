@@ -27,7 +27,7 @@ export default function Dashboard() {
   const zakatPool = sum(
     donations.data.filter((d) => d.type === "Zakat" || d.type === "Sadaqa")
   );
-  const netBalance = totalCharity + totalFees - totalExpenses;
+  const netBalance = totalCharity - totalExpenses;
 
   const stats = [
     {
