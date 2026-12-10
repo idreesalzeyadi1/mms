@@ -38,6 +38,9 @@ export default function FeeCollection() {
   const [saving, setSaving] = useState(false);
   const [q, setQ] = useState("");
   const [monthFilter, setMonthFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("Overdue");
+  const [viewMode, setViewMode] = useState("students");
+  const [classFilter, setClassFilter] = useState("All");
 
   const formStudents = useMemo(
     () => students.data.filter((s) => s.class === form.class).sort(byRoll),
@@ -53,6 +56,38 @@ export default function FeeCollection() {
     [fees.data, q, monthFilter]
   );
 
+  const selectedMonth = monthFilter || today().slice(0, 7);
+  const studentStatusRows = useMemo(() => {
+    const paidStudentIds = new Set(
+      fees.data
+        .filter((fee) => fee.month === selectedMonth)
+        .map((fee) => fee.studentId)
+    );
+
+    return students.data
+      .map((student) => ({
+        ...student,
+        feeStatus: paidStudentIds.has(student.id) ? "Paid" : "Overdue",
+      }))
+      .filter((student) => classFilter === "All" || student.class === classFilter)
+      .filter((student) => student.name?.toLowerCase().includes(q.toLowerCase()))
+      .filter((student) => statusFilter === "All" || student.feeStatus === statusFilter)
+      .sort((a, b) => a.class.localeCompare(b.class) || byRoll(a, b));
+  }, [students.data, fees.data, selectedMonth, classFilter, q, statusFilter]);
+
+  const overdueCount = useMemo(() => {
+    const paidStudentIds = new Set(
+      fees.data
+        .filter((fee) => fee.month === selectedMonth)
+        .map((fee) => fee.studentId)
+    );
+    return students.data.filter((student) => !paidStudentIds.has(student.id)).length;
+  }, [students.data, fees.data, selectedMonth]);
+
+  const selectedMonthCollected = sum(
+    fees.data.filter((fee) => fee.month === selectedMonth)
+  );
+
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   const changeClass = (e) =>
@@ -65,6 +100,18 @@ export default function FeeCollection() {
 
   const openForm = () => {
     setForm(emptyForm(CLASSES));
+    setOpen(true);
+  };
+
+  const collectFromStudent = (student) => {
+    setForm({
+      class: student.class,
+      studentId: student.id,
+      month: selectedMonth,
+      amount: student.monthlyFee ?? "",
+      date: today(),
+      notes: "",
+    });
     setOpen(true);
   };
 
@@ -119,7 +166,7 @@ export default function FeeCollection() {
 
       <PageHeader
         title="Fee Collection"
-        subtitle={`Total collected${monthFilter ? ` (${monthLabel(monthFilter)})` : ""}: ${money(sum(rows))}`}
+        subtitle={`${monthLabel(selectedMonth)} | Overdue: ${overdueCount} students | Collected: ${money(selectedMonthCollected)}`}
         action={
           <button onClick={openForm} className={btnGreen}>
             <FaPlus /> Collect Fee
@@ -131,12 +178,37 @@ export default function FeeCollection() {
         <Field label="Month" className="w-48">
           <input type="month" className={inputCls} value={monthFilter} onChange={(e) => setMonthFilter(e.target.value)} />
         </Field>
+        <Field label="View" className="w-48">
+          <select className={inputCls} value={viewMode} onChange={(e) => setViewMode(e.target.value)}>
+            <option value="students">Student Status</option>
+            <option value="records">Payment Records</option>
+          </select>
+        </Field>
         <Field label="Search Student" className="w-64">
           <div className="relative">
             <FaMagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input className={`${inputCls} pl-9`} placeholder="Search name..." value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
         </Field>
+        {viewMode === "students" && (
+          <>
+            <Field label="Status" className="w-40">
+              <select className={inputCls} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                <option>All</option>
+                <option>Paid</option>
+                <option>Overdue</option>
+              </select>
+            </Field>
+            <Field label="Class" className="w-40">
+              <select className={inputCls} value={classFilter} onChange={(e) => setClassFilter(e.target.value)}>
+                <option>All</option>
+                {CLASSES.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </Field>
+          </>
+        )}
         {monthFilter && (
           <button onClick={() => setMonthFilter("")} className={`${btnGhost} !py-2.5 text-sm`}>
             Clear Month
@@ -144,31 +216,69 @@ export default function FeeCollection() {
         )}
       </Card>
 
-      <DataTable
-        headers={["Roll No", "Student", "Class", "Month", "Amount", "Paid On", "Notes", "Action"]}
-        loading={fees.loading}
-        isEmpty={rows.length === 0}
-        emptyText="No fee records found."
-      >
-        {rows.map((f) => (
-          <tr key={f.id} className="hover:bg-slate-50/60">
-            <td className={`${td} font-semibold`}>{f.rollNo}</td>
-            <td className={`${td} font-semibold text-slate-900`}>{f.studentName}</td>
-            <td className={td}>
-              <Pill className="bg-emerald-100 text-emerald-800">{f.class}</Pill>
-            </td>
-            <td className={td}>{monthLabel(f.month)}</td>
-            <td className={`${td} font-bold text-blue-700`}>{money(f.amount)}</td>
-            <td className={td}>{f.date}</td>
-            <td className={td}>{f.notes || "-"}</td>
-            <td className={td}>
-              <button onClick={() => remove(f.id)} className="text-red-500 hover:text-red-700" aria-label="Delete">
-                <FaTrash />
-              </button>
-            </td>
-          </tr>
-        ))}
-      </DataTable>
+      {viewMode === "students" ? (
+        <DataTable
+          headers={["Roll No", "Student", "Father Name", "Class", "Monthly Fee", "Status", "Action"]}
+          loading={students.loading || fees.loading}
+          isEmpty={studentStatusRows.length === 0}
+          emptyText={`No ${statusFilter.toLowerCase()} students found for ${monthLabel(selectedMonth)}.`}
+        >
+          {studentStatusRows.map((student) => (
+            <tr key={student.id} className="hover:bg-slate-50/60">
+              <td className={`${td} font-semibold`}>{student.rollNo}</td>
+              <td className={`${td} font-semibold text-slate-900`}>{student.name}</td>
+              <td className={td}>{student.fatherName || "-"}</td>
+              <td className={td}>
+                <Pill className="bg-emerald-100 text-emerald-800">{student.class}</Pill>
+              </td>
+              <td className={`${td} font-bold text-blue-700`}>{money(student.monthlyFee)}</td>
+              <td className={td}>
+                <Pill className={student.feeStatus === "Paid" ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}>
+                  {student.feeStatus}
+                </Pill>
+              </td>
+              <td className={td}>
+                {student.feeStatus === "Paid" ? (
+                  <span className="text-xs font-semibold text-emerald-700">Fee submitted</span>
+                ) : (
+                  <button
+                    onClick={() => collectFromStudent(student)}
+                    className="text-sm font-semibold text-red-600 hover:text-red-800"
+                  >
+                    Collect Fee
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </DataTable>
+      ) : (
+        <DataTable
+          headers={["Roll No", "Student", "Class", "Month", "Amount", "Paid On", "Notes", "Action"]}
+          loading={fees.loading}
+          isEmpty={rows.length === 0}
+          emptyText="No fee records found."
+        >
+          {rows.map((f) => (
+            <tr key={f.id} className="hover:bg-slate-50/60">
+              <td className={`${td} font-semibold`}>{f.rollNo}</td>
+              <td className={`${td} font-semibold text-slate-900`}>{f.studentName}</td>
+              <td className={td}>
+                <Pill className="bg-emerald-100 text-emerald-800">{f.class}</Pill>
+              </td>
+              <td className={td}>{monthLabel(f.month)}</td>
+              <td className={`${td} font-bold text-blue-700`}>{money(f.amount)}</td>
+              <td className={td}>{f.date}</td>
+              <td className={td}>{f.notes || "-"}</td>
+              <td className={td}>
+                <button onClick={() => remove(f.id)} className="text-red-500 hover:text-red-700" aria-label="Delete">
+                  <FaTrash />
+                </button>
+              </td>
+            </tr>
+          ))}
+        </DataTable>
+      )}
 
       <Modal open={open} title="Collect Fee" onClose={() => setOpen(false)}>
         <form onSubmit={submit} className="space-y-4">
