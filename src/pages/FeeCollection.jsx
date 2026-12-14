@@ -1,9 +1,16 @@
 import { useMemo, useState } from "react";
-import { FaMagnifyingGlass, FaPlus, FaTrash } from "react-icons/fa6";
+import { FaDownload, FaMagnifyingGlass, FaPlus, FaTrash } from "react-icons/fa6";
 import useCollection from "../hooks/useCollection";
 import useClasses from "../hooks/useClasses";
 import { addRecord, removeRecord } from "../utils/db";
-import { byRoll, money, monthLabel, sum, today } from "../utils/helpers";
+import {
+  byRoll,
+  MADRASA_NAME,
+  money,
+  monthLabel,
+  sum,
+  today,
+} from "../utils/helpers";
 import Modal from "../components/Modal";
 import {
   btnGhost,
@@ -57,13 +64,23 @@ export default function FeeCollection() {
   );
 
   const selectedMonth = monthFilter || today().slice(0, 7);
+  const paidStudentIds = useMemo(
+    () =>
+      new Set(
+        fees.data
+          .filter((fee) => fee.month === selectedMonth)
+          .map((fee) => fee.studentId)
+      ),
+    [fees.data, selectedMonth]
+  );
+  const overdueStudents = useMemo(
+    () =>
+      students.data
+        .filter((student) => !paidStudentIds.has(student.id))
+        .sort((a, b) => a.class.localeCompare(b.class) || byRoll(a, b)),
+    [students.data, paidStudentIds]
+  );
   const studentStatusRows = useMemo(() => {
-    const paidStudentIds = new Set(
-      fees.data
-        .filter((fee) => fee.month === selectedMonth)
-        .map((fee) => fee.studentId)
-    );
-
     return students.data
       .map((student) => ({
         ...student,
@@ -75,14 +92,7 @@ export default function FeeCollection() {
       .sort((a, b) => a.class.localeCompare(b.class) || byRoll(a, b));
   }, [students.data, fees.data, selectedMonth, classFilter, q, statusFilter]);
 
-  const overdueCount = useMemo(() => {
-    const paidStudentIds = new Set(
-      fees.data
-        .filter((fee) => fee.month === selectedMonth)
-        .map((fee) => fee.studentId)
-    );
-    return students.data.filter((student) => !paidStudentIds.has(student.id)).length;
-  }, [students.data, fees.data, selectedMonth]);
+  const overdueCount = overdueStudents.length;
 
   const selectedMonthCollected = sum(
     fees.data.filter((fee) => fee.month === selectedMonth)
@@ -160,6 +170,155 @@ export default function FeeCollection() {
     }
   };
 
+  const downloadOverdueReport = async () => {
+    if (overdueStudents.length === 0) return;
+
+    const canvas = document.createElement("canvas");
+    const scale = 2;
+    const width = 1220;
+    const rowHeight = 56;
+    const tableTop = 390;
+    const height = tableTop + Math.max(overdueStudents.length, 1) * rowHeight + 90;
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    const context = canvas.getContext("2d");
+
+    if (!context) {
+      alert("Overdue report image could not be created in this browser.");
+      return;
+    }
+
+    const drawRoundedRect = (x, y, rectWidth, rectHeight, radius, fill, stroke) => {
+      context.beginPath();
+      context.moveTo(x + radius, y);
+      context.lineTo(x + rectWidth - radius, y);
+      context.quadraticCurveTo(x + rectWidth, y, x + rectWidth, y + radius);
+      context.lineTo(x + rectWidth, y + rectHeight - radius);
+      context.quadraticCurveTo(
+        x + rectWidth,
+        y + rectHeight,
+        x + rectWidth - radius,
+        y + rectHeight
+      );
+      context.lineTo(x + radius, y + rectHeight);
+      context.quadraticCurveTo(x, y + rectHeight, x, y + rectHeight - radius);
+      context.lineTo(x, y + radius);
+      context.quadraticCurveTo(x, y, x + radius, y);
+      context.closePath();
+      context.fillStyle = fill;
+      context.fill();
+      if (stroke) {
+        context.strokeStyle = stroke;
+        context.lineWidth = 1;
+        context.stroke();
+      }
+    };
+
+    context.scale(scale, scale);
+    context.fillStyle = "#edf3ef";
+    context.fillRect(0, 0, width, height);
+    drawRoundedRect(26, 24, width - 52, height - 48, 24, "#ffffff", "#dce8df");
+
+    const headerGradient = context.createLinearGradient(36, 36, width - 36, 250);
+    headerGradient.addColorStop(0, "#064e3b");
+    headerGradient.addColorStop(1, "#047857");
+    drawRoundedRect(38, 36, width - 76, 202, 20, headerGradient);
+    context.fillStyle = "#d6b66f";
+    context.fillRect(72, 52, width - 144, 3);
+
+    context.direction = "rtl";
+    context.textAlign = "center";
+    context.fillStyle = "#f4dfaa";
+    context.font = 'bold 42px "Noto Nastaliq Urdu", "Noto Naskh Arabic", Arial, sans-serif';
+    context.fillText("مدرسہ دارالعلوم انوار القرآن", width / 2, 112);
+    context.direction = "ltr";
+    context.fillStyle = "#d1fae5";
+    context.font = "600 16px Arial, sans-serif";
+    context.fillText(MADRASA_NAME, width / 2, 145);
+    context.fillStyle = "#ffffff";
+    context.font = "bold 30px Arial, sans-serif";
+    context.fillText("Overdue Fee Report", width / 2, 202);
+
+    const estimatedDue = sum(overdueStudents, "monthlyFee");
+    drawRoundedRect(70, 260, width - 140, 88, 16, "#f8faf9", "#e4ece6");
+    context.textAlign = "center";
+    context.fillStyle = "#64748b";
+    context.font = "16px Arial, sans-serif";
+    context.fillText("Fee Month", width * 0.3, 291);
+    context.fillText("Overdue Students", width * 0.56, 291);
+    context.fillText("Estimated Due", width * 0.79, 291);
+    context.fillStyle = "#0f172a";
+    context.font = "bold 21px Arial, sans-serif";
+    context.fillText(monthLabel(selectedMonth), width * 0.3, 326);
+    context.fillText(String(overdueStudents.length), width * 0.56, 326);
+    context.fillText(money(estimatedDue), width * 0.79, 326);
+
+    const headerY = tableTop;
+    drawRoundedRect(70, headerY, width - 140, 48, 10, "#e8f2ec");
+    context.fillStyle = "#475569";
+    context.font = "bold 13px Arial, sans-serif";
+    context.textAlign = "left";
+    context.direction = "ltr";
+    context.fillText("ROLL NO", 92, headerY + 30);
+    context.textAlign = "right";
+    context.fillText("STUDENT", 455, headerY + 30);
+    context.fillText("FATHER NAME", 750, headerY + 30);
+    context.textAlign = "center";
+    context.fillText("CLASS", 900, headerY + 30);
+    context.textAlign = "right";
+    context.fillText("MONTHLY FEE", width - 92, headerY + 30);
+
+    overdueStudents.forEach((student, index) => {
+      const rowY = headerY + 48 + index * rowHeight;
+      context.fillStyle = index % 2 === 0 ? "#ffffff" : "#f8faf9";
+      context.fillRect(70, rowY, width - 140, rowHeight);
+      context.fillStyle = "#e6ede8";
+      context.fillRect(70, rowY + rowHeight - 1, width - 140, 1);
+
+      context.direction = "ltr";
+      context.textAlign = "left";
+      context.fillStyle = "#334155";
+      context.font = "600 16px Arial, sans-serif";
+      context.fillText(String(student.rollNo || "-"), 92, rowY + 34);
+
+      context.direction = "rtl";
+      context.textAlign = "right";
+      context.fillStyle = "#0f172a";
+      context.font = '600 17px "Noto Nastaliq Urdu", "Noto Naskh Arabic", Arial, sans-serif';
+      context.fillText(String(student.name || "-"), 455, rowY + 35, 275);
+      context.fillStyle = "#475569";
+      context.font = '15px "Noto Nastaliq Urdu", "Noto Naskh Arabic", Arial, sans-serif';
+      context.fillText(String(student.fatherName || "-"), 750, rowY + 35, 250);
+
+      context.direction = "ltr";
+      context.textAlign = "center";
+      context.fillStyle = "#047857";
+      context.font = "600 15px Arial, sans-serif";
+      context.fillText(String(student.class || "-"), 900, rowY + 34, 120);
+      context.textAlign = "right";
+      context.fillStyle = "#b91c1c";
+      context.font = "600 16px Arial, sans-serif";
+      context.fillText(money(student.monthlyFee), width - 92, rowY + 34);
+    });
+
+    try {
+      const blob = await new Promise((resolve, reject) => {
+        canvas.toBlob((result) => {
+          if (result) resolve(result);
+          else reject(new Error("Could not encode the report image."));
+        }, "image/png");
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `overdue-fees-${selectedMonth}.png`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      alert("Overdue report could not be downloaded: " + error.message);
+    }
+  };
+
   return (
     <>
       <ErrorNote message={students.error || fees.error} />
@@ -168,9 +327,18 @@ export default function FeeCollection() {
         title="Fee Collection"
         subtitle={`${monthLabel(selectedMonth)} | Overdue: ${overdueCount} students | Collected: ${money(selectedMonthCollected)}`}
         action={
-          <button onClick={openForm} className={btnGreen}>
-            <FaPlus /> Collect Fee
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={downloadOverdueReport}
+              disabled={students.loading || fees.loading || overdueCount === 0}
+              className={btnGhost}
+            >
+              <FaDownload /> Download Overdue Report
+            </button>
+            <button onClick={openForm} className={btnGreen}>
+              <FaPlus /> Collect Fee
+            </button>
+          </div>
         }
       />
 
