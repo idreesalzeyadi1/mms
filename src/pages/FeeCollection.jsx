@@ -257,16 +257,15 @@ export default function FeeCollection() {
     drawRoundedRect(70, headerY, width - 140, 48, 10, "#e8f2ec");
     context.fillStyle = "#475569";
     context.font = "bold 13px Arial, sans-serif";
-    context.textAlign = "left";
     context.direction = "ltr";
-    context.fillText("ROLL NO", 92, headerY + 30);
-    context.textAlign = "right";
-    context.fillText("STUDENT", 455, headerY + 30);
-    context.fillText("FATHER NAME", 750, headerY + 30);
+    context.textAlign = "left";
+    context.fillText("MONTHLY FEE", 92, headerY + 30);
     context.textAlign = "center";
-    context.fillText("CLASS", 900, headerY + 30);
+    context.fillText("CLASS", 330, headerY + 30);
     context.textAlign = "right";
-    context.fillText("MONTHLY FEE", width - 92, headerY + 30);
+    context.fillText("FATHER NAME", 650, headerY + 30);
+    context.fillText("STUDENT", 980, headerY + 30);
+    context.fillText("ROLL NO", width - 92, headerY + 30);
 
     overdueStudents.forEach((student, index) => {
       const rowY = headerY + 48 + index * rowHeight;
@@ -277,28 +276,27 @@ export default function FeeCollection() {
 
       context.direction = "ltr";
       context.textAlign = "left";
-      context.fillStyle = "#334155";
+      context.fillStyle = "#b91c1c";
       context.font = "600 16px Arial, sans-serif";
-      context.fillText(String(student.rollNo || "-"), 92, rowY + 34);
+      context.fillText(money(student.monthlyFee), 92, rowY + 34);
 
       context.direction = "rtl";
       context.textAlign = "right";
-      context.fillStyle = "#0f172a";
-      context.font = '600 17px "Noto Nastaliq Urdu", "Noto Naskh Arabic", Arial, sans-serif';
-      context.fillText(String(student.name || "-"), 455, rowY + 35, 275);
       context.fillStyle = "#475569";
       context.font = '15px "Noto Nastaliq Urdu", "Noto Naskh Arabic", Arial, sans-serif';
-      context.fillText(String(student.fatherName || "-"), 750, rowY + 35, 250);
+      context.fillText(String(student.fatherName || "-"), 650, rowY + 35, 240);
+      context.fillStyle = "#0f172a";
+      context.font = '600 17px "Noto Nastaliq Urdu", "Noto Naskh Arabic", Arial, sans-serif';
+      context.fillText(String(student.name || "-"), 980, rowY + 35, 300);
 
       context.direction = "ltr";
       context.textAlign = "center";
       context.fillStyle = "#047857";
       context.font = "600 15px Arial, sans-serif";
-      context.fillText(String(student.class || "-"), 900, rowY + 34, 120);
+      context.fillText(String(student.class || "-"), 330, rowY + 34, 120);
       context.textAlign = "right";
-      context.fillStyle = "#b91c1c";
-      context.font = "600 16px Arial, sans-serif";
-      context.fillText(money(student.monthlyFee), width - 92, rowY + 34);
+      context.fillStyle = "#334155";
+      context.fillText(String(student.rollNo || "-"), width - 92, rowY + 34);
     });
 
     try {
