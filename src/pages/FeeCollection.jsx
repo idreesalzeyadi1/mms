@@ -64,14 +64,30 @@ export default function FeeCollection() {
   );
 
   const selectedMonth = monthFilter || today().slice(0, 7);
+  const paidAmountByStudentId = useMemo(() => {
+    const totals = new Map();
+    fees.data
+      .filter((fee) => fee.month === selectedMonth)
+      .forEach((fee) => {
+        totals.set(
+          fee.studentId,
+          (totals.get(fee.studentId) || 0) + (Number(fee.amount) || 0)
+        );
+      });
+    return totals;
+  }, [fees.data, selectedMonth]);
   const paidStudentIds = useMemo(
     () =>
       new Set(
-        fees.data
-          .filter((fee) => fee.month === selectedMonth)
-          .map((fee) => fee.studentId)
+        students.data
+          .filter((student) => {
+            const monthlyFee = Number(student.monthlyFee) || 0;
+            const paidAmount = paidAmountByStudentId.get(student.id) || 0;
+            return monthlyFee === 0 || paidAmount >= monthlyFee;
+          })
+          .map((student) => student.id)
       ),
-    [fees.data, selectedMonth]
+    [students.data, paidAmountByStudentId]
   );
   const overdueStudents = useMemo(
     () =>
@@ -90,7 +106,7 @@ export default function FeeCollection() {
       .filter((student) => student.name?.toLowerCase().includes(q.toLowerCase()))
       .filter((student) => statusFilter === "All" || student.feeStatus === statusFilter)
       .sort((a, b) => a.class.localeCompare(b.class) || byRoll(a, b));
-  }, [students.data, fees.data, selectedMonth, classFilter, q, statusFilter]);
+  }, [students.data, paidStudentIds, classFilter, q, statusFilter]);
 
   const overdueCount = overdueStudents.length;
 
@@ -239,7 +255,11 @@ export default function FeeCollection() {
     context.font = "bold 30px Arial, sans-serif";
     context.fillText("Overdue Fee Report", width / 2, 202);
 
-    const estimatedDue = sum(overdueStudents, "monthlyFee");
+    const estimatedDue = overdueStudents.reduce((total, student) => {
+      const monthlyFee = Number(student.monthlyFee) || 0;
+      const paidAmount = paidAmountByStudentId.get(student.id) || 0;
+      return total + Math.max(monthlyFee - paidAmount, 0);
+    }, 0);
     drawRoundedRect(70, 260, width - 140, 88, 16, "#f8faf9", "#e4ece6");
     context.textAlign = "center";
     context.fillStyle = "#64748b";
@@ -259,7 +279,7 @@ export default function FeeCollection() {
     context.font = "bold 13px Arial, sans-serif";
     context.direction = "ltr";
     context.textAlign = "left";
-    context.fillText("MONTHLY FEE", 92, headerY + 30);
+    context.fillText("REMAINING FEE", 92, headerY + 30);
     context.textAlign = "center";
     context.fillText("CLASS", 330, headerY + 30);
     context.textAlign = "right";
@@ -278,7 +298,9 @@ export default function FeeCollection() {
       context.textAlign = "left";
       context.fillStyle = "#b91c1c";
       context.font = "600 16px Arial, sans-serif";
-      context.fillText(money(student.monthlyFee), 92, rowY + 34);
+      const monthlyFee = Number(student.monthlyFee) || 0;
+      const paidAmount = paidAmountByStudentId.get(student.id) || 0;
+      context.fillText(money(Math.max(monthlyFee - paidAmount, 0)), 92, rowY + 34);
 
       context.direction = "rtl";
       context.textAlign = "right";
